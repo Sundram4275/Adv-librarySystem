@@ -1,0 +1,132 @@
+import java.io.*;
+import java.util.*;
+
+// Compact Book Class
+class Book implements Comparable<Book> {
+    int id; String title, author, cat; boolean isIssued;
+    public Book(int i, String t, String a, String c, boolean is) { id=i; title=t; author=a; cat=c; isIssued=is; }
+    public String toString() { return id+"|"+title+"|"+author+"|"+cat+"|"+isIssued; }
+    public void print() { System.out.printf("ID:%d %s by %s (%s) [%s]\n", id, title, author, cat, isIssued?"Issued":"Avail"); }
+    public int compareTo(Book b) { return this.title.compareToIgnoreCase(b.title); }
+}
+
+// Compact Member Class
+class Member {
+    int id; String name, email; List<Integer> issued = new ArrayList<>();
+    public Member(int i, String n, String e) { id=i; name=n; email=e; }
+    public String toString() { 
+        String s = issued.toString().replaceAll("[\\[\\] ]", ""); 
+        return id+"|"+name+"|"+email+"|"+(s.isEmpty()?"NONE":s); 
+    }
+}
+
+// Main System
+public class LibrarySystem {
+    static Map<Integer, Book> books = new HashMap<>();
+    static Map<Integer, Member> members = new HashMap<>();
+    static Scanner sc = new Scanner(System.in);
+
+    public static void main(String[] args) {
+        loadData();
+        while(true) {
+            System.out.print("\n1.Add Book 2.Add Member 3.Issue 4.Return 5.Search 6.Sort 7.Exit\nChoice: ");
+            try {
+                switch(Integer.parseInt(sc.nextLine())) {
+                    case 1 -> addBook();
+                    case 2 -> addMember();
+                    case 3 -> issueBook();
+                    case 4 -> returnBook();
+                    case 5 -> search();
+                    case 6 -> sort();
+                    case 7 -> { saveData(); System.out.println("Saved & Exiting."); return; }
+                }
+            } catch(Exception e) { System.out.println("Error: " + e.getMessage()); }
+        }
+    }
+
+    static void addBook() {
+        System.out.print("ID, Title, Author, Category: ");
+        String[] in = sc.nextLine().split(",");
+        int id = Integer.parseInt(in[0].trim());
+        books.put(id, new Book(id, in[1].trim(), in[2].trim(), in[3].trim(), false));
+        saveData();
+    }
+
+    static void addMember() {
+        System.out.print("ID, Name, Email: ");
+        String[] in = sc.nextLine().split(",");
+        int id = Integer.parseInt(in[0].trim());
+        members.put(id, new Member(id, in[1].trim(), in[2].trim()));
+        saveData();
+    }
+
+    static void issueBook() {
+        System.out.print("MemberID, BookID: ");
+        String[] in = sc.nextLine().split(",");
+        int mid = Integer.parseInt(in[0].trim()), bid = Integer.parseInt(in[1].trim());
+        if(members.containsKey(mid) && books.containsKey(bid) && !books.get(bid).isIssued) {
+            books.get(bid).isIssued = true;
+            members.get(mid).issued.add(bid);
+            saveData();
+            System.out.println("Issued.");
+        } else System.out.println("Invalid Issue Op.");
+    }
+
+    static void returnBook() {
+        System.out.print("MemberID, BookID: ");
+        String[] in = sc.nextLine().split(",");
+        int mid = Integer.parseInt(in[0].trim()), bid = Integer.parseInt(in[1].trim());
+        if(members.containsKey(mid) && members.get(mid).issued.contains(bid)) {
+            books.get(bid).isIssued = false;
+            members.get(mid).issued.remove(Integer.valueOf(bid));
+            saveData();
+            System.out.println("Returned.");
+        } else System.out.println("Invalid Return Op.");
+    }
+
+    static void search() {
+        System.out.print("Search Term: ");
+        String q = sc.nextLine().toLowerCase();
+        books.values().stream().filter(b -> b.title.toLowerCase().contains(q) || b.cat.toLowerCase().contains(q)).forEach(Book::print);
+    }
+
+    static void sort() {
+        System.out.print("1.Title 2.Author: ");
+        List<Book> list = new ArrayList<>(books.values());
+        if(sc.nextLine().equals("1")) Collections.sort(list);
+        else list.sort(Comparator.comparing(b -> b.author));
+        list.forEach(Book::print);
+    }
+
+    static void saveData() {
+        try(BufferedWriter bw1 = new BufferedWriter(new FileWriter("books.txt"));
+            BufferedWriter bw2 = new BufferedWriter(new FileWriter("members.txt"))) {
+            for(Book b : books.values()) { bw1.write(b.toString()); bw1.newLine(); }
+            for(Member m : members.values()) { bw2.write(m.toString()); bw2.newLine(); }
+        } catch(IOException e) {}
+    }
+
+    static void loadData() {
+        try {
+            File f1 = new File("books.txt"), f2 = new File("members.txt");
+            if(f1.exists()) {
+                BufferedReader br = new BufferedReader(new FileReader(f1));
+                String l; while((l=br.readLine())!=null) {
+                    String[] p = l.split("\\|");
+                    books.put(Integer.parseInt(p[0]), new Book(Integer.parseInt(p[0]), p[1], p[2], p[3], Boolean.parseBoolean(p[4])));
+                }
+                br.close();
+            }
+            if(f2.exists()) {
+                BufferedReader br = new BufferedReader(new FileReader(f2));
+                String l; while((l=br.readLine())!=null) {
+                    String[] p = l.split("\\|");
+                    Member m = new Member(Integer.parseInt(p[0]), p[1], p[2]);
+                    if(!p[3].equals("NONE")) for(String s : p[3].split(",")) m.issued.add(Integer.parseInt(s));
+                    members.put(m.id, m);
+                }
+                br.close();
+            }
+        } catch(Exception e) {}
+    }
+}
